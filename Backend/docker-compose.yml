@@ -1,38 +1,49 @@
 services:
-  php:
+
+  web:
     build:
       context: .
       dockerfile: Dockerfile
+
+    container_name: medtrack_web
+
+    # Port 8080 muss auch von den ESP32 im WLAN erreichbar sein
     ports:
-      - "${APP_PORT}:80"
+      - "8080:80"
+
     environment:
       DB_HOST: db
-      DB_NAME: ${DB_NAME}
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      MEDTRACK_API_KEY: ${MEDTRACK_API_KEY}
+
     volumes:
       - ../Frontend:/var/www/html
       - ./php:/var/www/html/api
-      - ./database:/var/www/html/database
+
     depends_on:
-      db:
-        condition: service_healthy
+      - db
+
 
   db:
-    image: mysql:8.0
+    image: postgres:15
+
+    container_name: medtrack_db
+
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${DB_NAME}
-      MYSQL_USER: ${DB_USER}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+    ports:
+      - "5432:5432"
+
     volumes:
-      - medtrack_db:/var/lib/mysql
-      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p$${MYSQL_ROOT_PASSWORD}"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
+      - medtrack_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql
+
 
 volumes:
-  medtrack_db:
+  medtrack_data:
