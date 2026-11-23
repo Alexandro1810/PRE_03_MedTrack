@@ -143,9 +143,14 @@ async function locateSelected() {
 }
 
 function renderDevicesTable() {
+    const available = devices.filter(d => ['Online','Verfügbar'].includes(d.status)).length;
+    const inUse = devices.filter(d => d.status === 'In Verwendung').length;
     $('deviceCount').textContent = devices.length;
-    $('availableCount').textContent = devices.filter(d => ['Online','Verfügbar'].includes(d.status)).length;
-    $('inUseCount').textContent = devices.filter(d => d.status === 'In Verwendung').length;
+    $('availableCount').textContent = available;
+    $('inUseCount').textContent = inUse;
+    setText('deviceCountPage', devices.length);
+    setText('availableCountPage', available);
+    setText('inUseCountPage', inUse);
     $('devicesTable').innerHTML = devices.map(d => `<tr>
         <td><strong>${escapeHtml(d.name)}</strong></td><td>${escapeHtml(d.type)}</td><td>${escapeHtml(d.status)}</td>
         <td>${Number(d.x).toFixed(2)} m / ${Number(d.y).toFixed(2)} m</td>
@@ -162,7 +167,7 @@ async function showHistory(id) {
     try { const data=await api(`devices/history.php?device_id=${id}`); const d=devices.find(x=>Number(x.id)===id); openModal(`Historie – ${d?.name || 'Gerät'}`, `<div>${data.history.length ? data.history.map(h=>`<div class="event-card"><strong>${escapeHtml(h.action)}</strong><small>${escapeHtml(h.username||'System')} · ${escapeHtml(h.created_at)}</small></div>`).join('') : '<p class="muted">Noch keine Historie.</p>'}</div>`); } catch(e){alert(e.message);} }
 window.showHistory = showHistory;
 
-async function loadEvents() { const data=await api('calendar/get.php'); events=data.events||[]; renderCalendar(); }
+async function loadEvents() { const data=await api('calendar/get.php'); events=data.events||[]; setText('eventCount', events.length); renderCalendar(); }
 
 function renderCalendar() {
     const year=calendarDate.getFullYear(), month=calendarDate.getMonth();
