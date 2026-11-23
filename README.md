@@ -79,3 +79,4 @@ Die Geräte bewegen sich dann auf dem Lageplan. Entfernen der Demo-Geräte: sieh
 5. Die Weboberfläche fragt alle 3 s die Geräte ab und zeigt Position, Messkreise und Signalwerte an.
 
 Ein Gerät gilt als **„Kein Signal“**, wenn es länger als 30 s von keinem Sensor gehört wurde.
+
