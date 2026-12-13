@@ -15,14 +15,14 @@ VALUES
 ON CONFLICT (username) DO NOTHING;
 
 
--- Sensoren: A links unten, B rechts unten, C oben in der Mitte im 12 m × 11 m Raum
+-- Sensoren im Klassenraum (9 m × 7 m): A links unten, B rechts unten, C oben in der Mitte
 -- (x/y nach dem Aufstellen mit dem Maßband nachmessen und hier anpassen)
 INSERT INTO sensors
     (id, name, x, y)
 VALUES
     ('A', 'Sensor A', 0, 0),
-    ('B', 'Sensor B', 12, 0),
-    ('C', 'Sensor C', 6, 11)
+    ('B', 'Sensor B', 9, 0),
+    ('C', 'Sensor C', 4.5, 7)
 ON CONFLICT (id) DO NOTHING;
 
 
