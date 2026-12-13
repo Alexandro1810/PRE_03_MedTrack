@@ -88,14 +88,15 @@ docker compose up -d --build
 
 > `down -v` löscht die Datenbank. Danach sind wieder nur die Testdaten aus `seed.sql` da (Login `admin` / `medtrack`).
 
-**Ohne Datenverlust** geht es mit dem Update-Skript – es fügt nur die neuen Spalten und Sensor C hinzu (Backend muss laufen):
+**Ohne Datenverlust** geht es mit den Update-Skripten – sie fügen nur die neuen Spalten, Sensor C und die Termin-Tabelle für den Kalender hinzu (Backend muss laufen):
 
 ```powershell
 cd "...\PRE_03_MedTrack\Backend"
 Get-Content database/update_3_sensoren.sql | docker exec -i medtrack_db psql -U medtrack -d medtrack
+Get-Content database/update_kalender.sql | docker exec -i medtrack_db psql -U medtrack -d medtrack
 ```
 
-Ohne eines der beiden meldet die Weboberfläche nach dem Anmelden „Server nicht erreichbar“ (im Log: `column d.rssi_c does not exist`).
+Ohne eines der beiden meldet die Weboberfläche nach dem Anmelden „Server nicht erreichbar“ (im Log: `column d.rssi_c does not exist` bzw. `relation "appointments" does not exist`).
 
 ### 2. Mit dem Simulator testen
 
@@ -157,7 +158,7 @@ Den Monitor beendet man mit `Strg + ]`. Im Monitor sollte nach ein paar Sekunden
 ### 1. Beacon einstellen
 
 - Knopfzelle CR2032 einlegen (ist nicht dabei).
-- In der App des Beacons das **Sendeintervall auf ca. 200 ms** stellen (ab Werk 500 ms). Die Sendeleistung auf dem Standardwert lassen und danach nicht mehr ändern, sonst stimmt die Kalibrierung nicht mehr.
+- In der App **Holyiot-beacon** das Sendeintervall („ADV interval“) von 500 (ab Werk) auf **160** stellen, dann kommen etwa dreimal so viele Pakete an. Die Sendeleistung auf dem Standardwert lassen und danach nicht mehr ändern, sonst stimmt die Kalibrierung nicht mehr.
 
 ### 2. MAC-Adresse herausfinden
 
@@ -225,12 +226,12 @@ Tags mit Namen `MT-…` werden automatisch erkannt, dafür braucht man keine MAC
 
 ## Kalibrieren
 
-Die Umrechnung RSSI → Entfernung passiert im Backend in `Backend/php/config.php`:
+Die Umrechnung RSSI → Entfernung passiert im Backend mit den Werten aus `Backend/php/config.php`:
 
-- `RSSI_AT_1M`: Beacon in genau **1 m** Abstand vor einen Sensor legen, ca. 30 s warten, den im Monitor angezeigten RSSI-Wert eintragen.
-- `PATH_LOSS_EXPONENT`: Beacon in z. B. 5 m Abstand legen und den Wert so anpassen, dass die Weboberfläche ca. 5 m anzeigt (typisch 2,0–3,0).
+- `TX_POWER` (TxPower): RSSI in genau **1 m** Abstand
+- `ENV_FACTOR` (Umgebungsfaktor n): wie schnell das Signal mit dem Abstand schwächer wird (typisch 2,0–3,5)
 
-Danach ist kein neues Flashen nötig.
+Beide Werte bestimmt das Kalibrier-Werkzeug aus Messungen in 1, 2, 4, 6, 8 und 10 m Abstand – Anleitung im [Haupt-README](../README.md#kalibrieren-meilenstein-m4). Danach ist kein neues Flashen nötig.
 
 > Realistisch erreicht RSSI-Ortung mit drei Sensoren eine Genauigkeit von etwa **1–2 m**. Je weiter A, B und C auseinander stehen, desto besser.
 
@@ -240,10 +241,11 @@ Danach ist kein neues Flashen nötig.
 |---|---|
 | `Keine Verbindung zu "…" (Grund 201)` | WLAN nicht gefunden – 2,4 GHz? Name richtig geschrieben? |
 | `Keine Verbindung … (Grund 15)` oder `(Grund 204)` | falsches WLAN-Passwort |
+| `Keine Verbindung … (Grund 5)` | Hotspot voll – zu viele Geräte verbunden. Nicht benötigte Geräte (zweiter Laptop, Tablet …) vom Hotspot trennen. MedTrack braucht nur Laptop + 3 ESP32 |
 | `Server nicht erreichbar` | falsche IP in der Server-URL, Docker läuft nicht, oder die Windows-Firewall blockiert Port 8080 |
 | `API-Key abgelehnt (401)` | API-Key in `menuconfig` und `Backend/.env` stimmen nicht überein |
 | `Server antwortet mit HTTP 404 … Unbekannter Sensor` | Sensor-ID nicht in der Tabelle `sensors` (bei C: Backend neu aufsetzen, siehe oben) |
 | `Unbekannte Tags …` | Tag wird empfangen, ist aber keinem Gerät zugeordnet → `tag_id` in `devices` eintragen |
 | `Beacon-Suche: kein BLE-Geraet …` | Beacon sendet nicht (Batterie?) oder liegt zu weit weg – direkt neben den ESP32 legen |
-| keine Zeilen mit `RSSI` | Tag sendet nicht, MAC falsch eingetragen, Name passt nicht zum Prefix oder zu wenige Messwerte im Zeitfenster (Sendeintervall auf ca. 200 ms stellen) |
+| keine Zeilen mit `RSSI` | Tag sendet nicht, MAC falsch eingetragen, Name passt nicht zum Prefix oder zu wenige Messwerte im Zeitfenster (Sendeintervall des Beacons auf 160 stellen, siehe oben) |
 | kein COM-Port | Ladekabel ohne Datenleitung oder CP210x-Treiber fehlt |

@@ -28,11 +28,9 @@ typedef struct {
 static esp_err_t on_http_event(esp_http_client_event_t *event)
 {
     response_t *response = event->user_data;
-
     if (event->event_id == HTTP_EVENT_ON_DATA && response != NULL) {
         int free_space = (int)sizeof(response->data) - 1 - response->length;
         int copy = MIN(event->data_len, free_space);
-
         if (copy > 0) {
             memcpy(response->data + response->length, event->data, copy);
             response->length += copy;
@@ -56,7 +54,6 @@ static int build_json(char *buffer, size_t size, const tag_reading_t *readings, 
                           CONFIG_MEDTRACK_SENSOR_ID,
                           esp_app_get_description()->version,
                           (long long)(esp_timer_get_time() / 1000000));
-
     for (size_t i = 0; i < count && length < (int)size; i++) {
         length += snprintf(buffer + length, size - length,
                            "%s{\"tag\":\"%s\",\"mac\":\"%s\",\"rssi\":%d,\"n\":%d}",
@@ -64,18 +61,15 @@ static int build_json(char *buffer, size_t size, const tag_reading_t *readings, 
                            readings[i].name, readings[i].mac,
                            readings[i].rssi, readings[i].samples);
     }
-
     if (length < (int)size) {
         length += snprintf(buffer + length, size - length, "]}");
     }
-
     return length < (int)size ? length : -1;
 }
 
 static void send_report(const char *json, int length)
 {
     response_t response = { 0 };
-
     esp_http_client_config_t config = {
         .url = CONFIG_MEDTRACK_SERVER_URL,
         .method = HTTP_METHOD_POST,
@@ -83,28 +77,22 @@ static void send_report(const char *json, int length)
         .event_handler = on_http_event,
         .user_data = &response,
     };
-
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (client == NULL) {
         ESP_LOGE(TAG, "HTTP-Client konnte nicht erstellt werden - Server-URL pruefen");
         return;
     }
-
     esp_http_client_set_header(client, "Content-Type", "application/json");
     esp_http_client_set_header(client, "X-Api-Key", CONFIG_MEDTRACK_API_KEY);
     esp_http_client_set_post_field(client, json, length);
-
     esp_err_t err = esp_http_client_perform(client);
-
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "Server nicht erreichbar (%s) - laeuft docker compose, stimmt die IP?",
                  esp_err_to_name(err));
     } else {
         int status = esp_http_client_get_status_code(client);
-
         if (status == 200) {
             ESP_LOGI(TAG, "Gesendet (HTTP 200)");
-
             /* Server meldet Tags, die keinem Gerät zugeordnet sind */
             if (strstr(response.data, "\"unknown\":[\"") != NULL) {
                 ESP_LOGW(TAG, "Unbekannte Tags - in der Tabelle devices als tag_id eintragen: %s",
@@ -116,7 +104,6 @@ static void send_report(const char *json, int length)
             ESP_LOGE(TAG, "Server antwortet mit HTTP %d: %s", status, response.data);
         }
     }
-
     esp_http_client_cleanup(client);
 }
 
@@ -124,31 +111,25 @@ static void reporter_task(void *arg)
 {
     static tag_reading_t readings[TAG_TABLE_MAX_TAGS];
     static char json[JSON_BUFFER_SIZE];
-
     while (true) {
         vTaskDelay(pdMS_TO_TICKS(CONFIG_MEDTRACK_REPORT_INTERVAL_MS));
-
         if (!wifi_is_connected()) {
             continue;
         }
-
         size_t count = tag_table_snapshot(readings, TAG_TABLE_MAX_TAGS,
                                           CONFIG_MEDTRACK_RSSI_WINDOW_MS,
                                           CONFIG_MEDTRACK_MIN_SAMPLES);
-
         for (size_t i = 0; i < count; i++) {
             ESP_LOGI(TAG, "%-8s %s  RSSI %4d dBm  (%d Werte)",
                      readings[i].name[0] ? readings[i].name : "-",
                      readings[i].mac, readings[i].rssi, readings[i].samples);
         }
-
         /* auch ohne Tags senden – dient dem Backend als Lebenszeichen */
         int length = build_json(json, sizeof(json), readings, count);
         if (length < 0) {
             ESP_LOGE(TAG, "JSON-Puffer zu klein");
             continue;
         }
-
         send_report(json, length);
     }
 }
