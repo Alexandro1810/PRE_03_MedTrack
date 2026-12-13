@@ -23,8 +23,8 @@ import urllib.error
 import urllib.request
 
 # Gleiche Werte wie in Backend/php/config.php
-RSSI_AT_1M = -59.0
-PATH_LOSS_EXPONENT = 2.5
+TX_POWER = -59.0
+ENV_FACTOR = 2.5
 
 # Gleiche Positionen wie in Backend/database/seed.sql
 SENSORS = {"A": (0.0, 0.0), "B": (12.0, 0.0), "C": (6.0, 11.0)}
@@ -50,7 +50,7 @@ def measured_rssi(sensor, position, noise):
     """Median mehrerer verrauschter Messungen – wie es der ESP32 macht."""
     sx, sy = SENSORS[sensor]
     distance = max(0.1, math.hypot(position[0] - sx, position[1] - sy))
-    ideal = RSSI_AT_1M - 10 * PATH_LOSS_EXPONENT * math.log10(distance)
+    ideal = TX_POWER - 10 * ENV_FACTOR * math.log10(distance)
     samples = [ideal + random.gauss(0, noise) for _ in range(SAMPLES_PER_REPORT)]
     return round(statistics.median(samples))
 
